@@ -1,0 +1,154 @@
+{
+  "name": "High Value GitHub Lead Sniper",
+  "nodes": [
+    {
+      "parameters": {
+        "owner": "n8n-io",
+        "repository": "n8n",
+        "events": ["star"]
+      },
+      "id": "github-trigger",
+      "name": "GitHub Trigger",
+      "type": "n8n-nodes-base.githubTrigger",
+      "typeVersion": 1,
+      "position": [200, 300],
+      "credentials": {
+        "githubApi": {
+          "id": "YOUR_GITHUB_CREDENTIAL_ID",
+          "name": "GitHub Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/users/{{$json[\"sender\"][\"login\"]}}",
+        "authentication": "headerAuth",
+        "headerAuth": {
+          "name": "Authorization",
+          "value": "Bearer YOUR_GITHUB_TOKEN"
+        }
+      },
+      "id": "fetch-profile",
+      "name": "Fetch User Profile",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json[\"followers\"]}}",
+              "operation": "larger",
+              "value2": 100
+            },
+            {
+              "value1": "={{$json[\"public_repos\"]}}",
+              "operation": "larger",
+              "value2": 50
+            }
+          ]
+        },
+        "combineOperation": "any"
+      },
+      "id": "filter-lead",
+      "name": "High Value Filter",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "operation": "chat",
+        "model": "gpt-4o-mini",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are a developer relations specialist who writes short and persuasive outreach messages."
+          },
+          {
+            "role": "user",
+            "content": "Generate a one sentence sales pitch explaining why we should reach out to this developer.\n\nName: {{$json[\"name\"]}}\nCompany: {{$json[\"company\"]}}\nBio: {{$json[\"bio\"]}}"
+          }
+        ]
+      },
+      "id": "generate-pitch",
+      "name": "AI Pitch Generator",
+      "type": "n8n-nodes-base.openai",
+      "typeVersion": 2,
+      "position": [950, 300],
+      "credentials": {
+        "openaiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "channel": "lead-alerts",
+        "text": "🚀 *High Value GitHub Lead Detected*\n\n*Name:* {{$node[\"Fetch User Profile\"].json[\"name\"]}}\n*Company:* {{$node[\"Fetch User Profile\"].json[\"company\"]}}\n*Bio:* {{$node[\"Fetch User Profile\"].json[\"bio\"]}}\n\n*Followers:* {{$node[\"Fetch User Profile\"].json[\"followers\"]}}\n*Public Repos:* {{$node[\"Fetch User Profile\"].json[\"public_repos\"]}}\n\n💬 *AI Pitch:*\n{{$node[\"AI Pitch Generator\"].json[\"choices\"][0][\"message\"][\"content\"]}}"
+      },
+      "id": "send-slack",
+      "name": "Send to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [1200, 300],
+      "credentials": {
+        "slackApi": {
+          "id": "YOUR_SLACK_CREDENTIAL_ID",
+          "name": "Slack Account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "GitHub Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch User Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch User Profile": {
+      "main": [
+        [
+          {
+            "node": "High Value Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High Value Filter": {
+      "main": [
+        [
+          {
+            "node": "AI Pitch Generator",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "AI Pitch Generator": {
+      "main": [
+        [
+          {
+            "node": "Send to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false
+}
